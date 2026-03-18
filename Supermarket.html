@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Eyad Market System</title>
+
+<style>
+body{
+    margin:0;
+    font-family:Arial;
+    background:#f4f6f9;
+}
+
+header{
+    background:#1e88e5;
+    padding:15px;
+    color:white;
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+}
+
+button{
+    background:#1e88e5;
+    border:none;
+    color:white;
+    padding:8px 15px;
+    border-radius:20px;
+    cursor:pointer;
+    margin:5px;
+}
+
+button:hover{ background:#1565c0; }
+
+input{
+    padding:8px;
+    margin:8px 0;
+    border-radius:8px;
+    border:1px solid #ccc;
+    width:90%;
+}
+
+.hidden{ display:none; }
+
+.card{
+    background:white;
+    padding:20px;
+    max-width:400px;
+    margin:20px auto;
+    border-radius:10px;
+    box-shadow:0 5px 15px rgba(0,0,0,0.1);
+    text-align:center;
+}
+
+.container{
+    padding:20px;
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(200px,1fr));
+    gap:20px;
+}
+
+.product{
+    background:white;
+    border-radius:15px;
+    padding:15px;
+    text-align:center;
+    box-shadow:0 5px 15px rgba(0,0,0,0.1);
+}
+
+.product img{
+    width:100px;
+    height:100px;
+    object-fit:cover;
+}
+
+.receipt{
+    background:white;
+    padding:20px;
+    max-width:300px;
+    margin:20px auto;
+    border-radius:10px;
+    box-shadow:0 5px 15px rgba(0,0,0,0.1);
+    text-align:center;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+    <h2>🛒 Eyad Market</h2>
+    <div id="userInfo"></div>
+    <button id="logoutBtn" onclick="logout()" style="display:none;">Logout</button>
+</header>
+
+<!-- LOGIN -->
+<div class="card" id="loginCard">
+    <h3>Owner Login</h3>
+    <input type="email" id="loginEmail" placeholder="Owner Email">
+    <input type="password" id="loginPassword" placeholder="Password">
+    <button onclick="login()">Login</button>
+</div>
+
+<!-- SHOP -->
+<div id="shopSection" class="hidden">
+
+<!-- OWNER PANEL -->
+<div class="card hidden" id="ownerPanel">
+    <h3>Add New Product</h3>
+    <input type="file" id="productImage" accept="image/*">
+    <input type="text" id="productName" placeholder="Product Name">
+    <input type="number" id="productPrice" placeholder="Product Price">
+    <button onclick="addProduct()">Add Product</button>
+</div>
+
+<div class="container" id="productContainer"></div>
+
+<div style="text-align:center;">
+    <h3>Cart: <span id="cartCount">0</span></h3>
+    <h3>Total: <span id="cartTotal">0</span> EGP</h3>
+    <button onclick="goToPayment()">Checkout</button>
+</div>
+
+</div>
+
+<!-- PAYMENT -->
+<div id="paymentSection" class="hidden" style="text-align:center;">
+    <h2>Select Payment Method</h2>
+    <p>Total: <strong id="totalAmount"></strong> EGP</p>
+    <button onclick="pay('Cash Deposit')">Cash Deposit</button>
+    <button onclick="pay('Card Payment')">Card Payment</button>
+</div>
+
+<!-- RECEIPT -->
+<div id="receiptSection" class="hidden">
+    <div class="receipt">
+        <h3>Payment Receipt</h3>
+        <p id="receiptDetails"></p>
+        <p><strong>Thank you!</strong></p>
+    </div>
+    <div style="text-align:center;">
+        <button onclick="printReceipt()">Print</button>
+        <button onclick="goHome()">Home</button>
+    </div>
+</div>
+
+<script>
+
+/* DEFAULT OWNER ACCOUNT */
+const OWNER_EMAIL = "owner@shop.com";
+const OWNER_PASSWORD = "1234";
+
+/* PRODUCTS */
+let products = JSON.parse(localStorage.getItem("products")) || [];
+
+/* CART */
+let count = 0;
+let total = 0;
+
+/* LOGIN */
+function login(){
+    if(loginEmail.value === OWNER_EMAIL && loginPassword.value === OWNER_PASSWORD){
+        loginCard.classList.add("hidden");
+        shopSection.classList.remove("hidden");
+        ownerPanel.classList.remove("hidden");
+        logoutBtn.style.display="inline-block";
+        userInfo.innerHTML = "Owner Mode";
+        displayProducts();
+    } else {
+        alert("Wrong owner email or password");
+    }
+}
+
+function logout(){
+    location.reload();
+}
+
+/* ADD PRODUCT */
+function addProduct(){
+    let file = productImage.files[0];
+    let name = productName.value;
+    let price = productPrice.value;
+
+    if(!file || !name || !price){
+        alert("Fill all fields");
+        return;
+    }
+
+    let reader = new FileReader();
+    reader.onload = function(e){
+        let newProduct = {
+            image: e.target.result,
+            name: name,
+            price: Number(price)
+        };
+
+        products.push(newProduct);
+        localStorage.setItem("products", JSON.stringify(products));
+        displayProducts();
+
+        productName.value="";
+        productPrice.value="";
+        productImage.value="";
+    };
+
+    reader.readAsDataURL(file);
+}
+
+/* DISPLAY PRODUCTS */
+function displayProducts(){
+    productContainer.innerHTML="";
+    products.forEach((p,index)=>{
+        productContainer.innerHTML += `
+            <div class="product">
+                <img src="${p.image}">
+                <h3>${p.name}</h3>
+                <p>${p.price} EGP</p>
+                <button onclick="addToCart(${p.price})">Add to Cart</button>
+            </div>
+        `;
+    });
+}
+
+/* CART */
+function addToCart(price){
+    count++;
+    total += price;
+    cartCount.innerText = count;
+    cartTotal.innerText = total;
+}
+
+function goToPayment(){
+    if(total===0){
+        alert("Cart is empty!");
+        return;
+    }
+    shopSection.classList.add("hidden");
+    paymentSection.classList.remove("hidden");
+    totalAmount.innerText = total;
+}
+
+function pay(method){
+    paymentSection.classList.add("hidden");
+    receiptSection.classList.remove("hidden");
+
+    receiptDetails.innerHTML =
+        "Payment: "+method+"<br>"+
+        "Total Paid: "+total+" EGP";
+}
+
+function printReceipt(){
+    window.print();
+}
+
+function goHome(){
+    receiptSection.classList.add("hidden");
+    shopSection.classList.remove("hidden");
+    count=0;
+    total=0;
+    cartCount.innerText=0;
+    cartTotal.innerText=0;
+}
+
+</script>
+
+</body>
+</html>
